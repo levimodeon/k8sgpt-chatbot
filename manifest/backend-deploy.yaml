@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8sgpt-backend
+  namespace: k8sgpt
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: k8sgpt-backend }
+  template:
+    metadata:
+      labels: { app: k8sgpt-backend }
+    spec:
+      serviceAccountName: k8sgpt-backend
+      containers:
+        - name: backend
+          image: 258267424961.dkr.ecr.ap-northeast-2.amazonaws.com/k8sgpt-backend:latest
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: k8sgpt-backend-svc
+  namespace: k8sgpt
+spec:
+  selector: { app: k8sgpt-backend }
+  ports:
+    - port: 80
+      targetPort: 8080

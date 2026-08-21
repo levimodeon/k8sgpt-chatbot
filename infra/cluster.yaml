@@ -1,0 +1,27 @@
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: k8sgpt-demo
+  region: ap-northeast-2
+  version: "1.31"
+
+vpc:
+  cidr: "10.0.0.0/16"
+  nat:
+    gateway: Single        # 비용 절감: 단일 NAT (운영 환경은 HighlyAvailable 권장)
+
+managedNodeGroups:
+  - name: ng-general
+    instanceType: t3.large
+    desiredCapacity: 2
+    minSize: 2
+    maxSize: 4
+    volumeSize: 30
+    privateNetworking: true
+    iam:
+      withAddonPolicies:
+        ebs: true
+
+iam:
+  withOIDC: true            # IRSA(서비스어카운트별 IAM 권한) 사용을 위해 필수

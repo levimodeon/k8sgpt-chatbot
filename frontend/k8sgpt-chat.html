@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>k8sgpt chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-0:#0A0D0B;
+    --bg-1:#121713;
+    --bg-2:#182019;
+    --line:#232C25;
+    --text-0:#E7ECE9;
+    --text-1:#9AAAA0;
+    --text-2:#5C6B62;
+    --green:#3ECF8E;
+    --amber:#F0A93B;
+    --red:#E5555B;
+    --mono:'IBM Plex Mono', monospace;
+    --sans:'Inter', sans-serif;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:var(--bg-0);
+    color:var(--text-0);
+    font-family:var(--sans);
+    display:flex;
+    flex-direction:column;
+    height:100vh;
+    overflow:hidden;
+  }
+
+  /* top bar */
+  .topbar{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:14px 20px;
+    border-bottom:1px solid var(--line);
+    background:var(--bg-1);
+    flex-shrink:0;
+  }
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);}
+  .topbar h1{
+    font-family:var(--mono);
+    font-size:14px;
+    font-weight:600;
+    letter-spacing:0.02em;
+  }
+  .topbar .cluster{
+    margin-left:auto;
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--text-2);
+    padding:4px 10px;
+    border:1px solid var(--line);
+    border-radius:6px;
+  }
+
+  /* chat log */
+  .log{
+    flex:1;
+    overflow-y:auto;
+    padding:24px 20px 12px;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+    max-width:760px;
+    width:100%;
+    margin:0 auto;
+  }
+  .log::-webkit-scrollbar{width:8px;}
+  .log::-webkit-scrollbar-thumb{background:var(--line); border-radius:4px;}
+
+  .row{display:flex; flex-direction:column; gap:6px; animation:rise .25s ease;}
+  @keyframes rise{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+
+  .row.user{align-items:flex-end;}
+  .prompt-line{
+    font-family:var(--mono);
+    font-size:13px;
+    color:var(--text-1);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .prompt-line .arrow{color:var(--green);}
+  .user-bubble{
+    font-family:var(--mono);
+    font-size:14px;
+    color:var(--bg-0);
+    background:var(--green);
+    padding:8px 14px;
+    border-radius:8px 8px 2px 8px;
+  }
+
+  .row.system .system-text{
+    font-family:var(--mono);
+    font-size:13px;
+    color:var(--text-2);
+    padding:4px 2px;
+  }
+
+  /* diagnostic summary line */
+  .summary{
+    font-family:var(--mono);
+    font-size:13px;
+    color:var(--text-1);
+    padding:2px 2px 4px;
+  }
+  .summary b{color:var(--text-0); font-weight:600;}
+  .sev-count{display:inline-flex; align-items:center; gap:5px; margin-right:14px;}
+  .sev-chip{width:7px;height:7px;border-radius:2px;}
+
+  /* diagnostic cards */
+  .cards{display:flex; flex-direction:column; gap:10px;}
+  .card{
+    background:var(--bg-1);
+    border:1px solid var(--line);
+    border-left:3px solid var(--text-2);
+    border-radius:6px;
+    overflow:hidden;
+    cursor:pointer;
+    transition:border-color .15s;
+  }
+  .card:hover{border-color:var(--text-1);}
+  .card.critical{border-left-color:var(--red);}
+  .card.warning{border-left-color:var(--amber);}
+  .card.ok{border-left-color:var(--green);}
+
+  .card-head{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:12px 14px;
+  }
+  .badge{
+    font-family:var(--mono);
+    font-size:10px;
+    font-weight:600;
+    letter-spacing:0.04em;
+    text-transform:uppercase;
+    padding:2px 7px;
+    border-radius:4px;
+    flex-shrink:0;
+  }
+  .badge.critical{background:rgba(229,85,91,0.15); color:var(--red);}
+  .badge.warning{background:rgba(240,169,59,0.15); color:var(--amber);}
+  .badge.ok{background:rgba(62,207,142,0.15); color:var(--green);}
+
+  .card-title{
+    font-family:var(--mono);
+    font-size:13px;
+    font-weight:500;
+    color:var(--text-0);
+    flex:1;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .card-kind{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--text-2);
+    flex-shrink:0;
+  }
+  .chev{
+    color:var(--text-2);
+    font-size:12px;
+    transition:transform .15s;
+    flex-shrink:0;
+  }
+  .card.open .chev{transform:rotate(90deg);}
+
+  .card-body{
+    max-height:0;
+    overflow:hidden;
+    transition:max-height .2s ease;
+    border-top:1px solid var(--line);
+  }
+  .card.open .card-body{max-height:220px;}
+  .card-body-inner{padding:12px 14px 14px; display:flex; flex-direction:column; gap:8px;}
+  .field-label{font-family:var(--mono); font-size:10px; color:var(--text-2); text-transform:uppercase; letter-spacing:0.04em;}
+  .field-value{font-size:13px; color:var(--text-1); line-height:1.55;}
+  .field-value.mono{font-family:var(--mono); font-size:12px; color:var(--text-1);}
+
+  /* input bar */
+  .inputbar{
+    flex-shrink:0;
+    border-top:1px solid var(--line);
+    background:var(--bg-1);
+    padding:14px 20px 18px;
+  }
+  .chips{
+    max-width:760px;
+    margin:0 auto 10px;
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .chip{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--text-1);
+    background:var(--bg-2);
+    border:1px solid var(--line);
+    padding:5px 10px;
+    border-radius:14px;
+    cursor:pointer;
+    transition:border-color .15s, color .15s;
+  }
+  .chip:hover{border-color:var(--green); color:var(--green);}
+
+  .prompt-form{
+    max-width:760px;
+    margin:0 auto;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--bg-2);
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:10px 14px;
+  }
+  .prompt-form:focus-within{border-color:var(--green);}
+  .prompt-form .arrow{font-family:var(--mono); color:var(--green); font-size:14px; flex-shrink:0;}
+  .prompt-form input{
+    flex:1;
+    background:transparent;
+    border:none;
+    outline:none;
+    color:var(--text-0);
+    font-family:var(--mono);
+    font-size:14px;
+  }
+  .prompt-form input::placeholder{color:var(--text-2);}
+  .send-btn{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--text-2);
+    background:none;
+    border:1px solid var(--line);
+    border-radius:5px;
+    padding:5px 9px;
+    cursor:pointer;
+    flex-shrink:0;
+  }
+  .send-btn:hover{color:var(--text-0); border-color:var(--text-1);}
+
+  .empty-state{
+    text-align:center;
+    color:var(--text-2);
+    font-family:var(--mono);
+    font-size:12px;
+    padding:40px 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="dot"></span>
+  <h1>k8sgpt chat</h1>
+  <span class="cluster">eks-prod-seoul</span>
+</div>
+
+<div class="log" id="log">
+  <div class="empty-state" id="emptyState">analyze 를 입력하거나 아래 칩을 눌러 실시간 진단을 시작하세요</div>
+</div>
+
+<div class="inputbar">
+  <div class="chips">
+    <div class="chip" data-cmd="analyze">analyze (전체)</div>
+    <div class="chip" data-cmd="analyze --filter Pod">analyze --filter Pod</div>
+    <div class="chip" data-cmd="analyze --filter HorizontalPodAutoScaler">analyze --filter HPA</div>
+    <div class="chip" data-cmd="analyze --namespace k8sgpt">analyze --namespace k8sgpt</div>
+    <div class="chip" data-cmd="clear">clear</div>
+  </div>
+  <form class="prompt-form" id="promptForm">
+    <span class="arrow">$</span>
+    <input type="text" id="promptInput" placeholder="analyze --namespace default --filter Pod" autocomplete="off">
+    <button type="submit" class="send-btn">enter</button>
+  </form>
+</div>
+
+<script>
+const log = document.getElementById('log');
+const emptyState = document.getElementById('emptyState');
+const form = document.getElementById('promptForm');
+const input = document.getElementById('promptInput');
+
+function severityLabel(s){
+  return { critical: '심각', warning: '경고', ok: '정상' }[s];
+}
+
+// k8sgpt --output json 응답을 카드 데이터로 변환
+// 실제 형태: { status, problems, results: [{ kind, name, error: [{text}], details }] }
+function parseK8sgptResponse(json){
+  const results = json?.results || [];
+  return results.map(r => ({
+    severity: 'warning', // k8sgpt는 자체 심각도 등급을 주지 않아 발견된 문제는 모두 warning으로 표기
+    kind: r.kind || '-',
+    name: r.name || '-',
+    title: (r.error && r.error[0] && r.error[0].text) || '문제 발견',
+    detail: r.details || '',
+    fix: '', // details 안에 Solution이 이미 포함되어 있어 별도 필드로 분리하지 않음
+  }));
+}
+
+// 사용자가 입력한 명령에서 --namespace / --filter 값 추출
+function parseCommand(raw){
+  const cmd = raw.trim().replace(/^\//, '');
+  const nsMatch = cmd.match(/--namespace[= ]([^\s]+)/);
+  const filterMatch = cmd.match(/--filter[= ]([^\s]+)/);
+  return {
+    isAnalyze: cmd.startsWith('analyze'),
+    namespace: nsMatch ? nsMatch[1] : undefined,
+    filter: filterMatch ? filterMatch[1] : undefined,
+  };
+}
+
+function addUserLine(text){
+  emptyState.remove();
+  const row = document.createElement('div');
+  row.className = 'row user';
+  row.innerHTML = `
+    <div class="prompt-line"><span class="arrow">$</span><span>${text}</span></div>
+  `;
+  log.appendChild(row);
+  scrollDown();
+}
+
+function addSystemLine(text){
+  const row = document.createElement('div');
+  row.className = 'row system';
+  row.innerHTML = `<div class="system-text">${text}</div>`;
+  log.appendChild(row);
+  scrollDown();
+}
+
+function addResults(items){
+  const counts = { critical: 0, warning: 0, ok: 0 };
+  items.forEach(i => counts[i.severity]++);
+
+  const row = document.createElement('div');
+  row.className = 'row assistant';
+
+  const summary = document.createElement('div');
+  summary.className = 'summary';
+  summary.innerHTML = `
+    <b>${items.length}개 리소스 분석 완료</b> &nbsp;·&nbsp;
+    <span class="sev-count"><span class="sev-chip" style="background:var(--red)"></span>심각 ${counts.critical}</span>
+    <span class="sev-count"><span class="sev-chip" style="background:var(--amber)"></span>경고 ${counts.warning}</span>
+    <span class="sev-count"><span class="sev-chip" style="background:var(--green)"></span>정상 ${counts.ok}</span>
+  `;
+  row.appendChild(summary);
+
+  const cards = document.createElement('div');
+  cards.className = 'cards';
+
+  items.forEach(item => {
+    const card = document.createElement('div');
+    card.className = `card ${item.severity}`;
+    card.innerHTML = `
+      <div class="card-head">
+        <span class="badge ${item.severity}">${severityLabel(item.severity)}</span>
+        <span class="card-title">${item.name}</span>
+        <span class="card-kind">${item.kind}</span>
+        <span class="chev">›</span>
+      </div>
+      <div class="card-body">
+        <div class="card-body-inner">
+          <div>
+            <div class="field-label">문제</div>
+            <div class="field-value">${item.title} — ${item.detail}</div>
+          </div>
+          <div>
+            <div class="field-label">해결 방법</div>
+            <div class="field-value mono">${item.fix}</div>
+          </div>
+        </div>
+      </div>
+    `;
+    card.addEventListener('click', () => card.classList.toggle('open'));
+    cards.appendChild(card);
+  });
+
+  row.appendChild(cards);
+  log.appendChild(row);
+  scrollDown();
+}
+
+function scrollDown(){
+  log.scrollTop = log.scrollHeight;
+}
+
+async function handleCommand(raw){
+  const cmd = raw.trim();
+  if(!cmd) return;
+
+  if(cmd === 'clear'){
+    log.innerHTML = '';
+    return;
+  }
+
+  addUserLine(cmd);
+  const { isAnalyze, namespace, filter } = parseCommand(cmd);
+
+  if(!isAnalyze){
+    addSystemLine('인식할 수 없는 명령입니다. "analyze [--namespace NS] [--filter KIND]" 형식을 사용하세요.');
+    return;
+  }
+
+  addSystemLine('클러스터 실시간 스캔 중… (모델 추론이라 최대 1~2분 걸릴 수 있어요)');
+  const loadingLine = log.lastChild;
+
+  try{
+    const res = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ namespace, filter }),
+    });
+    const data = await res.json();
+    loadingLine.remove();
+
+    if(!res.ok){
+      addSystemLine(`에러: ${data.error || '알 수 없는 오류'}`);
+      return;
+    }
+
+    const items = parseK8sgptResponse(data);
+    if(items.length === 0){
+      addSystemLine('발견된 문제가 없습니다. 클러스터 상태 양호.');
+    } else {
+      addResults(items);
+    }
+  } catch(err){
+    loadingLine.remove();
+    addSystemLine(`요청 실패: ${err.message}`);
+  }
+}
+
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  handleCommand(input.value);
+  input.value = '';
+});
+
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => handleCommand(chip.dataset.cmd));
+});
+</script>
+
+</body>
+</html>

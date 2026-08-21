@@ -1,0 +1,17 @@
+apiVersion: core.k8sgpt.ai/v1alpha1
+kind: K8sGPT
+metadata:
+  name: k8sgpt-ollama
+  namespace: k8sgpt
+spec:
+  ai:
+    enabled: true
+    backend: openai
+    model: llama3.2:1b
+    baseUrl: http://ollama-svc.k8sgpt.svc.cluster.local:11434/v1
+    secret:
+      name: k8sgpt-ollama-secret
+      key: dummy-key
+  noCache: false
+  repository: ghcr.io/k8sgpt-ai/k8sgpt
+  version: v0.4.36
